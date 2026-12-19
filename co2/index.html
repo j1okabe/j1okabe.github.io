@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>co2 3624791</title>
+<style>
+body{font-family:sans-serif;margin:10px}
+.big{font-size:28px;font-weight:bold}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+canvas{width:100%;height:220px;border:1px solid #ccc}
+small{color:#666}
+</style></head><body>
+<div class="row">
+ <div>CO2<div class="big" style="color:#d62020" id="v1">-</div><small>ppm</small></div>
+ <div>temp<div class="big" style="color:#e67e22" id="v2">-</div><small>°C</small></div>
+ <div>humid<div class="big" style="color:#2471a3" id="v3">-</div><small>%</small></div>
+ <div>batt<div class="big" style="color:#229954" id="v4">-</div><small>V</small></div>
+</div>
+<small id="t"></small>
+<canvas id="c1" width="800" height="220"></canvas>
+<canvas id="c2" width="800" height="140"></canvas>
+<script>
+const F=[["field1","#d62020"],["field2","#e67e22"],["field3","#2471a3"],["field4","#229954"]];
+function draw(id,feeds,idxs){
+ const cv=document.getElementById(id),x=cv.getContext("2d");
+ x.clearRect(0,0,cv.width,cv.height);
+ idxs.forEach(i=>{
+  const pts=feeds.map(d=>parseFloat(d[F[i][0]])).filter(v=>!isNaN(v));
+  if(pts.length<2)return;
+  let mn=Math.min(...pts),mx=Math.max(...pts); if(mx==mn){mx+=1;mn-=1;}
+  x.strokeStyle=F[i][1];x.lineWidth=2;x.beginPath();
+  feeds.forEach((d,j)=>{
+   const v=parseFloat(d[F[i][0]]); if(isNaN(v))return;
+   const px=j/(feeds.length-1)*(cv.width-70)+5;
+   const py=cv.height-10-(v-mn)/(mx-mn)*(cv.height-20);
+   j==0?x.moveTo(px,py):x.lineTo(px,py);
+  });x.stroke();
+  x.fillStyle=F[i][1];x.font="14px sans-serif";
+  x.fillText(mx.toFixed(mx<10?2:0),cv.width-62,16+idxs.indexOf(i)*16);
+  x.fillText(mn.toFixed(mn<10?2:0),cv.width-62,cv.height-4-idxs.indexOf(i)*16);
+ });
+}
+async function load(){
+ const r=await fetch("https://api.thingspeak.com/channels/3624791/feeds.json?results=240");
+ const d=await r.json(),f=d.feeds||[];
+ if(!f.length)return;
+ const last=f[f.length-1];
+ F.forEach((e,i)=>document.getElementById("v"+(i+1)).textContent=last[e[0]]??"-");
+ document.getElementById("t").textContent=
+   new Date(last.created_at).toLocaleString("ja-JP")+" / "+f.length+" points";
+ draw("c1",f,[0,1,2]); draw("c2",f,[3]);
+}
+load(); setInterval(load,60000);
+</script></body></html>
